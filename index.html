@@ -16,7 +16,9 @@ body{font-family:"Helvetica Neue",Arial,sans-serif;color:var(--ink);min-height:1
 .orb{position:fixed;border-radius:50%;filter:blur(70px);z-index:-1;pointer-events:none}
 .o1{width:380px;height:380px;background:#6d5bd0;opacity:.35;top:-90px;left:-90px}
 .o2{width:340px;height:340px;background:#d4af37;opacity:.22;bottom:-110px;right:-70px}
-.shell{width:100%;max-width:760px}
+.shell{width:100%;max-width:1180px}
+.brand{position:absolute;top:24px;left:24px;z-index:1}
+.brand svg{display:block}
 h1{font-family:Georgia,"Times New Roman",serif;font-weight:400;letter-spacing:.06em;font-size:clamp(28px,5vw,40px);margin:0 0 6px;text-align:center}
 .tag{text-align:center;color:var(--muted);font-size:14px;margin:0 0 24px}
 .glass{background:var(--glass);border:1px solid var(--line);border-radius:24px;backdrop-filter:blur(20px) saturate(140%);-webkit-backdrop-filter:blur(20px) saturate(140%);box-shadow:0 20px 60px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.08);padding:28px}
@@ -49,16 +51,25 @@ h2{font-family:Georgia,serif;font-weight:400;font-size:26px;margin:8px 0 6px}
 .preview.empty{color:var(--muted);font-style:italic}
 .status{color:var(--gold-soft);font-size:14px;min-height:20px;margin-top:10px}
 .out{font-size:14px}
-.privacy{text-align:center;color:var(--muted);font-size:12px;margin-top:18px;line-height:1.5}
+.foot{margin-top:22px;text-align:center;display:flex;flex-direction:column;gap:6px}
+.privacy{color:var(--muted);font-size:12px;line-height:1.5;margin:0}
 @media(max-width:520px){.glass{padding:20px}.cards{grid-template-columns:1fr 1fr}.btn{padding:11px 16px}}
 </style>
 </head>
 <body>
+<div class="brand" aria-label="Prompt Atelier">
+  <svg viewBox="0 0 48 48" width="36" height="36" aria-hidden="true">
+    <defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f3e3a6"/><stop offset="1" stop-color="#d4af37"/></linearGradient></defs>
+    <rect x="2" y="2" width="44" height="44" rx="12" fill="rgba(255,255,255,.08)" stroke="url(#lg)" stroke-width="1.5"/>
+    <path d="M24 10 L30 26 L24 38 L18 26 Z" fill="url(#lg)"/>
+    <circle cx="24" cy="22" r="2.2" fill="#0b0b12"/>
+  </svg>
+</div>
 <div class="orb o1"></div>
 <div class="orb o2"></div>
 <main class="shell">
   <h1>Prompt Atelier</h1>
-  <p class="tag">Craft a precise AI prompt, one considered choice at a time.</p>
+  <p class="tag">Guides you through building clear, effective AI prompts for stronger results.</p>
   <section class="glass">
     <div id="progress" class="progress"></div>
     <div id="stage"></div>
@@ -68,8 +79,11 @@ h2{font-family:Georgia,serif;font-weight:400;font-size:26px;margin:8px 0 6px}
     <div class="step-no">Live preview</div>
     <div id="preview" class="preview empty"></div>
   </section>
+  <footer class="foot">
   <p class="privacy">Private by design: everything happens inside this page. Nothing is sent to a server or saved by the page. Save a file only if you want your own copy.</p>
   <p class="privacy">Free to use. Prompts are a starting point, not professional advice. Check important outputs yourself, especially for finance, health or legal topics.</p>
+  <p class="privacy">Developed using AI assistance by Azam Ali</p>
+  </footer>
 </main>
 
 <script>
