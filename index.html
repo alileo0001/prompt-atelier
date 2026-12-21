@@ -265,31 +265,39 @@ function join(a, c){
 function isBlocked(s){ return s.required && !(A[s.key] || '').trim(); }
 function updNext(){ const b = document.getElementById('next'); if (b) b.disabled = isBlocked(S[i]); persistDraft(); }
 
-function composePrompt(A, guides, steps) {
-  const role=A.role.trim(), format=A.format.trim(), quick=A.style==='quick';
-  const parts=[];
-  const known=steps.find(s=>s.key==='role').options.some(o=>o.label===role);
-  if(role) parts.push(known ? `Act as ${/^[aeiou]/i.test(role)?'an':'a'} ${role.toLowerCase()}.` : `Act in the following role: ${role}`);
-  const incomplete = /(?:\b(?:with|for|to|on|in|of|is|are|and|using|into|how|like|prefer|speaks|has|sound|below on|that)|:)\s*$/i;
-  const suggestions = key => [...(guides[role]?.[key]||[]),...(steps.find(s=>s.key===key)?.chips||[])];
-  const clean = key => A[key].trim().split('\n').filter(line=>!(suggestions(key).includes(line.trim()) && incomplete.test(line.trim()))).join('\n').trim();
-  const context=clean('context'), task=clean('task'), constraints=clean('constraints');
-  const sentence = s => /[.!?]$/.test(s) ? s : s+'.';
-  if(context) parts.push(context);
-  if(task) parts.push(task);
-  else if(A.task.trim()) {
-    const original=A.task.trim();
-    if(original==='Compare two destinations for') parts.push('Help me compare two travel destinations.');
-    else parts.push('Ask me to clarify the task before proceeding.');
-  }
-  if(constraints) parts.push(constraints);
-  const formats={'Bullet list':'Present the answer as a bullet list.','Table':'Present the answer in a table.','Short email':'Write the answer as a short email.','Step-by-step':'Present the answer step by step.','Structured report':'Present the answer as a structured report.','Headline and summary':'Provide a headline followed by a summary.'};
-  if(format) parts.push(formats[format]||`Use this output format: ${format}`);
-  if(!parts.length) return '';
-  parts.push(quick?'Do not invent facts. Ask if essential information is missing.':'Use reliable information, flag uncertainty and ask for essential missing details before proceeding. Do not invent facts or claim verification you have not performed.');
-  if(role==='Fitness coach') parts.push('For medical concerns, explain limitations and suggest qualified advice.');
-  if(role==='Personal finance adviser') parts.push('Explain financial risks and limitations; suggest qualified advice where appropriate.');
-  return parts.join('\n\n');
+function composePrompt(A,guides,steps){
+ const role=A.role.trim(), format=A.format.trim(), quick=A.style==='quick';
+ const incomplete=/(?:\b(?:with|for|to|on|in|of|is|are|and|using|into|how|like|prefer|speaks|has|sound|that)|:)\s*$/i;
+ const clean=key=>A[key].trim().split('\n').filter(line=>!([...(guides[role]?.[key]||[]),...(steps.find(s=>s.key===key)?.chips||[])].includes(line.trim())&&incomplete.test(line.trim()))).join('\n').trim();
+ const context=clean('context'), constraints=clean('constraints');
+ let task=clean('task');
+ if(!task&&A.task.trim()==='Compare two destinations for')task='Compare two travel destinations';
+ const known=steps.find(s=>s.key==='role').options.some(o=>o.label===role);
+ const finish=s=>/[.!?]$/.test(s)?s:s+'.';
+ const parts=[];
+ if(context)parts.push(finish(context));
+ const roleText=known?role.toLowerCase():role;
+ if(task){
+   const simple=/^(compare|create|prepare|suggest|explain|review|draft|write|identify|analyse|summarise|translate|check|find|improve|shorten|rewrite|proofread|adapt|list|turn|outline|develop|design|evaluate|recommend|generate)\b/i.test(task)&&!task.includes('\n');
+   if(simple){
+     const verb=task.replace(/^[A-Z]/,c=>c.toLowerCase());
+     parts.push(finish(role?`I'd like your help as ${/^[aeiou]/i.test(roleText)?'an':'a'} ${roleText} to ${verb}`:`Please ${verb}`));
+   }else{
+     if(role)parts.push(finish(`I'd like your help as ${/^[aeiou]/i.test(roleText)?'an':'a'} ${roleText}`));
+     parts.push(task);
+   }
+ }else if(role||A.task.trim())parts.push(role?finish(`I'd like your help as ${/^[aeiou]/i.test(roleText)?'an':'a'} ${roleText}`)+' Please ask me what I need help with.':'Please ask me to clarify the task.');
+ if(constraints){
+   if(constraints==='Check seasonal opening times')parts.push('Please take seasonal opening times into consideration.');
+   else parts.push(finish(constraints));
+ }
+ const formats={'Bullet list':'Please use bullet points.','Table':'Please present the results in a table.','Short email':'Please keep the email short.','Step-by-step':'Please guide me through this step by step.','Structured report':'Please organise the response as a structured report.','Headline and summary':'Please include a headline and a brief summary.'};
+ if(format)parts.push(formats[format]||finish(`Please use this format: ${format}`));
+ if(!parts.length)return '';
+ parts.push(quick?'Ask me if essential details are missing, and do not invent facts.':'Use reliable information, distinguish uncertainty from verified facts, and ask me for any essential details before proceeding.');
+ if(role==='Fitness coach')parts.push('For medical concerns, explain limitations and suggest qualified advice.');
+ if(role==='Personal finance adviser')parts.push('Explain financial risks and limitations, and suggest qualified advice where appropriate.');
+ return parts.join(parts.some(p=>p.includes('\n'))?'\n\n':' ');
 }
 function buildPrompt(){ return composePrompt(A, ROLE_GUIDE, S); }
 
