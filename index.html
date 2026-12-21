@@ -265,19 +265,33 @@ function join(a, c){
 function isBlocked(s){ return s.required && !(A[s.key] || '').trim(); }
 function updNext(){ const b = document.getElementById('next'); if (b) b.disabled = isBlocked(S[i]); persistDraft(); }
 
-function buildPrompt(){
-  // Compose a clear prompt without silently rewriting numbers, casing, names, source text or code.
-  const parts = [], quick = A.style === 'quick';
-  const role = A.role.trim(), format = A.format.trim();
-  const art = w => /^[aeiou]/i.test(w) ? 'an' : 'a';
-  if (role) parts.push(quick ? `As ${art(role)} ${role},` : `Act as ${art(role)} ${role}.`);
-  if (A.context.trim()) parts.push('Context:\n'+A.context);
-  if (A.task.trim()) parts.push('Task:\n'+A.task);
-  if (A.constraints.trim()) parts.push('Constraints:\n'+A.constraints);
-  if (format) parts.push('Output format:\n'+A.format);
-  if (!parts.length) return '';
-  return parts.join('\n\n') + (quick ? '\n\n' : '\n\nPlease follow these response principles: ') + RESPONSIBLE_AI;
+function composePrompt(A, guides, steps) {
+  const role=A.role.trim(), format=A.format.trim(), quick=A.style==='quick';
+  const parts=[];
+  const known=steps.find(s=>s.key==='role').options.some(o=>o.label===role);
+  if(role) parts.push(known ? `Act as ${/^[aeiou]/i.test(role)?'an':'a'} ${role.toLowerCase()}.` : `Act in the following role: ${role}`);
+  const incomplete = /(?:\b(?:with|for|to|on|in|of|is|are|and|using|into|how|like|prefer|speaks|has|sound|below on|that)|:)\s*$/i;
+  const suggestions = key => [...(guides[role]?.[key]||[]),...(steps.find(s=>s.key===key)?.chips||[])];
+  const clean = key => A[key].trim().split('\n').filter(line=>!(suggestions(key).includes(line.trim()) && incomplete.test(line.trim()))).join('\n').trim();
+  const context=clean('context'), task=clean('task'), constraints=clean('constraints');
+  const sentence = s => /[.!?]$/.test(s) ? s : s+'.';
+  if(context) parts.push(context);
+  if(task) parts.push(task);
+  else if(A.task.trim()) {
+    const original=A.task.trim();
+    if(original==='Compare two destinations for') parts.push('Help me compare two travel destinations.');
+    else parts.push('Ask me to clarify the task before proceeding.');
+  }
+  if(constraints) parts.push(constraints);
+  const formats={'Bullet list':'Present the answer as a bullet list.','Table':'Present the answer in a table.','Short email':'Write the answer as a short email.','Step-by-step':'Present the answer step by step.','Structured report':'Present the answer as a structured report.','Headline and summary':'Provide a headline followed by a summary.'};
+  if(format) parts.push(formats[format]||`Use this output format: ${format}`);
+  if(!parts.length) return '';
+  parts.push(quick?'Do not invent facts. Ask if essential information is missing.':'Use reliable information, flag uncertainty and ask for essential missing details before proceeding. Do not invent facts or claim verification you have not performed.');
+  if(role==='Fitness coach') parts.push('For medical concerns, explain limitations and suggest qualified advice.');
+  if(role==='Personal finance adviser') parts.push('Explain financial risks and limitations; suggest qualified advice where appropriate.');
+  return parts.join('\n\n');
 }
+function buildPrompt(){ return composePrompt(A, ROLE_GUIDE, S); }
 
 function updPreview(){
   const p = document.getElementById('preview');
