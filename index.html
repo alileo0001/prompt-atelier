@@ -21,7 +21,7 @@ body{font-family:"Helvetica Neue",Arial,sans-serif;color:var(--ink);min-height:1
 .brand-mark{width:clamp(42px,5vw,58px);height:clamp(42px,5vw,58px);filter:drop-shadow(0 0 18px rgba(212,175,55,.35))}
 h1{font-family:Georgia,"Times New Roman",serif;font-weight:400;letter-spacing:.06em;font-size:clamp(28px,5vw,42px);margin:0;text-align:left}
 .tag{text-align:center;color:var(--muted);font-size:14px;margin:0 0 24px}
-.glass{background:linear-gradient(135deg,rgba(255,255,255,.105),rgba(255,255,255,.035));border:1px solid rgba(255,255,255,.17);border-radius:24px;backdrop-filter:blur(26px) saturate(155%);-webkit-backdrop-filter:blur(26px) saturate(155%);box-shadow:0 24px 80px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,255,255,.13);padding:clamp(20px,3vw,38px)}
+.glass{background:linear-gradient(135deg,rgba(255,255,255,.105),rgba(255,255,255,.035));border:1px solid rgba(255,255,255,.17);border-radius:24px;backdrop-filter:blur(20px) saturate(140%);-webkit-backdrop-filter:blur(20px) saturate(140%);box-shadow:0 20px 60px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.08);padding:clamp(20px,3vw,38px)}
 .progress{display:flex;gap:8px;margin-bottom:22px}
 .dot{flex:1;height:4px;border-radius:4px;background:rgba(255,255,255,.12);transition:background .4s}
 .dot.on{background:linear-gradient(90deg,var(--gold),var(--gold-soft))}
@@ -36,7 +36,7 @@ h2{font-family:Georgia,serif;font-weight:400;font-size:26px;margin:8px 0 6px}
 .role-strip .cards{display:flex;overflow-x:auto;overflow-y:hidden;max-height:none;scroll-snap-type:x mandatory;scrollbar-width:thin;padding:8px 4px 12px}
 .role-strip .card{flex:0 0 clamp(175px,19vw,235px);min-height:112px;scroll-snap-align:start}
 .strip-arrow{width:42px;height:42px;padding:0;display:grid;place-items:center;font-size:22px}
-.card{cursor:pointer;text-align:left;color:inherit;font:inherit;background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:4px;transition:transform .25s,border-color .25s,box-shadow .25s}
+.card{cursor:pointer;text-align:left;color:inherit;font:inherit;background:linear-gradient(145deg,rgba(255,255,255,.075),rgba(255,255,255,.025));border:1px solid var(--line);border-radius:15px;padding:14px;display:flex;flex-direction:column;gap:4px;transition:transform .22s,border-color .22s,box-shadow .22s,background .22s}
 .card:hover{transform:translateY(-2px);border-color:rgba(212,175,55,.5)}
 .card.sel{border-color:var(--gold);background:linear-gradient(145deg,rgba(212,175,55,.22),rgba(212,175,55,.05));box-shadow:0 0 24px rgba(212,175,55,.25)}
 .ico{font-size:24px}
@@ -101,7 +101,7 @@ h2{font-family:Georgia,serif;font-weight:400;font-size:26px;margin:8px 0 6px}
     </svg>
     <h1>Prompt Atelier</h1>
   </div>
-  <p class="tag">A little magic to help anyone craft an extraordinary prompt.</p>
+  <p class="tag">A little magic to help anyone craft a more effective prompt.</p>
   <section class="glass builder-panel">
     <div id="progress" class="progress"></div>
     <div id="stage" aria-live="polite"></div>
