@@ -282,7 +282,7 @@ function composePrompt(A, guides, steps){
  if(context){const c=context.replace(/^(\d+)\s+(adults?|people|persons?|travell?ers?|members?)\b/i,'We are $1 $2');parts.push(/[\n`]|https?:\/\//.test(c)?c:end(cap(c)));}
  if(task){const t=task.replace(/^i want you to\s+|^please\s+/i,'');if(/[\n`]|https?:\/\//.test(t)||/^(I |We |Can |Could |Would |What |How |Why |Is |Are )/.test(t))parts.push(t);else parts.push(end(`${quick?'Please':'I want you to'} ${lowerVerb(t)}`));}
  else if(A.task.trim())parts.push('Ask me to clarify the task before proceeding.');
- if(constraints)parts.push(/[\n`]|https?:\/\//.test(constraints)?constraints:end(`Keep in mind: ${lowerVerb(constraints)}`));
+ if(constraints)parts.push(/[\n`]|https?:\/\//.test(constraints)?constraints:end(/^keep\b/i.test(constraints)?`Please ${lowerVerb(constraints)}`:`Keep in mind: ${lowerVerb(constraints)}`));
  const formats={'Bullet list':'Give me your answer as a bullet list.','Table':'Give me your answer as a table.','Short email':'Give me your answer as a short email.','Step-by-step':'Guide me through the answer step by step.','Structured report':'Give me your answer as a structured report.','Headline and summary':'Include a headline and a brief summary.'};
  if(format)parts.push(formats[format]||end(`Use this output format: ${format}`));
  return parts.join(parts.some(p=>p.includes('\n'))?'\n\n':' ');
