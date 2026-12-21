@@ -3,7 +3,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Prompt Atelier: build a clear AI prompt in five steps</title>
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="index,follow">
+<link rel="canonical" href="https://alileo0001.github.io/prompt-atelier/">
+<title>Prompt Atelier | Build and launch your AI prompt</title>
 <meta name="description" content="A free prompt builder. Choose a role, add context, task, constraints and output format, then create a prompt for your preferred AI tool. Drafts stay in your browser.">
 <meta property="og:title" content="Prompt Atelier: build a clear AI prompt in five steps">
 <meta property="og:description" content="Build a clear AI prompt step by step, then copy it into your preferred AI tool. Drafts stay in your browser.">
@@ -101,7 +104,7 @@ h2{font-family:Georgia,serif;font-weight:400;font-size:26px;margin:8px 0 6px}
     </svg>
     <h1>Prompt Atelier</h1>
   </div>
-  <p class="tag">A little magic to help anyone craft a more effective prompt.</p>
+  <p class="tag">Build and launch prompts with your own AI account.</p>
   <section class="glass builder-panel">
     <div id="progress" class="progress"></div>
     <div id="stage" aria-live="polite"></div>
@@ -114,10 +117,12 @@ h2{font-family:Georgia,serif;font-weight:400;font-size:26px;margin:8px 0 6px}
   <p class="foot-line credit"><span class="foot-label">Created by</span><span>Azam Ali · with AI assistance</span></p>
   <footer class="foot" aria-label="Privacy and information">
     <p class="foot-line"><span class="foot-label">Purpose</span><span>Helping everyone practise prompt engineering and learn as they go.</span></p>
-    <p class="foot-line"><span class="foot-label">Privacy</span><span>Drafts stay in this browser; saved answers download to your device. Pasted prompts follow the AI tool’s privacy terms.</span></p>
+    <p class="foot-line"><span class="foot-label">Privacy</span><span>Drafts stay in this browser. You choose whether to share your prompt through a link or paste it into your AI account. Prompt Atelier does not collect AI passwords or API keys.</span></p>
   </footer>
 </main>
 
+<link rel="stylesheet" href="./v2.css?v=2.0.0">
+<script src="./v2.js?v=2.0.0"></script>
 <script>
 const S = [
   { key:'role', title:'Role', required:true, type:'cards', allowCustom:true,
@@ -163,10 +168,10 @@ const S = [
 ];
 
 const PRESETS = [
-  {icon:'🧭', label:'Travel itinerary', fill:{role:'Travel planner', context:'Two adults and one child, seven years old', task:'prepare a three-day itinerary for Edinburgh', constraints:'Christmas holidays. Keep walking distances short', format:'Bullet list'}},
-  {icon:'📄', label:'CV tailoring', fill:{role:'Career coach', context:'I am applying for a role. I will paste the job description and my CV below', task:'review my CV against the job description and suggest specific changes', constraints:'Do not invent experience. Keep suggestions under 150 words', format:'Bullet list'}},
-  {icon:'🎓', label:'Study plan', fill:{role:'Step-by-step tutor', context:'I am a beginner with limited time each week', task:'create a four-week study plan for the topic below', constraints:'Plain English. Ask me if anything is unclear', format:'Step-by-step'}},
-  {icon:'✉️', label:'Email reply', fill:{role:'Copywriter', context:'I need to reply to the email below', task:'draft a polite, clear reply', constraints:'Under 120 words. Do not promise anything I have not confirmed', format:'Short email'}}
+  {icon:'🧭', label:'Travel itinerary', fill:{role:'Travel planner', format:'Bullet list'}},
+  {icon:'📄', label:'CV tailoring', fill:{role:'Career coach', format:'Bullet list'}},
+  {icon:'🎓', label:'Study plan', fill:{role:'Step-by-step tutor', format:'Step-by-step'}},
+  {icon:'✉️', label:'Email reply', fill:{role:'Copywriter', format:'Short email'}}
 ];
 
 const ROLE_GUIDE = {
@@ -186,8 +191,9 @@ const ROLE_GUIDE = {
   'Software engineer': {context:['The language and framework are','The error message is','The code is below'], task:['Explain what this code does','Find and fix the bug in','Suggest a cleaner approach to'], constraints:['Explain each change','Say if you are unsure about a function or library','Keep examples short'], format:['Step-by-step','Bullet list','Table']}
 };
 
+function getRoleGuide(){ return Object.prototype.hasOwnProperty.call(ROLE_GUIDE, A.role) ? ROLE_GUIDE[A.role] : null; }
 function chipList(s){
-  const g = ROLE_GUIDE[A.role];
+  const g = getRoleGuide();
   return (g && g[s.key] && s.key !== 'format') ? g[s.key] : s.chips;
 }
 
@@ -198,7 +204,7 @@ function roleHelp(){
 }
 
 function orderedOptions(s){
-  const g = ROLE_GUIDE[A.role];
+  const g = getRoleGuide();
   if (s.key !== 'format' || !g) return s.options;
   const rank = l => { const k = g.format.indexOf(l); return k < 0 ? 99 : k; };
   return [...s.options].sort((a, b) => rank(a.label) - rank(b.label));
@@ -208,24 +214,39 @@ const POLISH_REQUEST = 'Rewrite the prompt below in natural, fluent English. Kee
 const RESPONSIBLE_AI = 'Use provided facts; never guess or invent. Do not claim you verified something unless you did. If missing information could change the answer, ask a concise question first; otherwise state your assumption. Flag uncertainty and separate facts from opinions. For health, legal, or financial topics, explain limits and suggest qualified advice.';
 
 let i = 0, mode = 'edit';
-const A = {role:'', context:'', task:'', constraints:'', format:'', style:'detailed'};
-const DRAFT_KEY = 'prompt-atelier-draft-v2';
+const DEFAULT_ANSWERS = Object.freeze({role:'', context:'', task:'', constraints:'', format:'', style:'detailed'});
+const A = {...DEFAULT_ANSWERS};
+// Use a fresh production draft namespace, leaving V1 drafts available for rollback.
+const DRAFT_KEY = 'prompt-atelier-draft-v3';
+function readAnswers(src){
+  const next = {...DEFAULT_ANSWERS};
+  if (!src || typeof src !== 'object' || Array.isArray(src)) return next;
+  for (const k of Object.keys(next)) if (Object.prototype.hasOwnProperty.call(src,k) && typeof src[k] === 'string') next[k] = src[k];
+  if (next.role === 'Patient tutor') next.role = 'Step-by-step tutor';
+  if (!['quick','detailed'].includes(next.style)) next.style = 'detailed';
+  if (Object.prototype.hasOwnProperty.call(src,'reviewPrompt') && typeof src.reviewPrompt === 'string') next.reviewPrompt = src.reviewPrompt;
+  return next;
+}
+function replaceAnswers(next){ for (const k of Object.keys(A)) delete A[k]; Object.assign(A,next); }
+function missingRequired(){ return S.findIndex(s => s.required && !(A[s.key] || '').trim()); }
 try {
   const saved = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null');
   if (saved && saved.answers && typeof saved.answers === 'object') {
-    for (const k of Object.keys(A)) if (typeof saved.answers[k] === 'string') A[k] = saved.answers[k].slice(0, 5000);
-    if (A.role === 'Patient tutor') A.role = 'Step-by-step tutor';
-    if (!['quick','detailed'].includes(A.style)) A.style = 'detailed';
+    replaceAnswers(readAnswers(saved.answers));
+    if (Number.isInteger(saved.step)) i = Math.max(0, Math.min(S.length - 1, saved.step));
+    const missing = missingRequired();
+    if (saved.mode === 'review' && missing === -1) { mode = 'review'; i = S.length-1; }
+    else { if (missing !== -1 && missing < i) i = missing; delete A.reviewPrompt; }
   }
-  if (Number.isInteger(saved && saved.step)) i = Math.max(0, Math.min(S.length - 1, saved.step));
 } catch (_) {}
-function persistDraft(){ try { localStorage.setItem(DRAFT_KEY, JSON.stringify({answers:A, step:i, updatedAt:Date.now()})); } catch (_) { say('Could not save this draft in your browser. You can still download your answers.'); } }
+function persistDraft(){ try { localStorage.setItem(DRAFT_KEY, JSON.stringify({answers:A, step:i, mode, updatedAt:Date.now()})); } catch (_) { say('Could not save this draft in your browser. You can still download your answers.'); } }
 
 function el(tag, props = {}, ...kids){
   const n = document.createElement(tag);
   for (const [k, v] of Object.entries(props)){
     if (k === 'class') n.className = v;
     else if (k.startsWith('on')) n.addEventListener(k.slice(2), v);
+    else if (k.startsWith('aria-') || k.startsWith('data-') || k === 'role') n.setAttribute(k, String(v));
     else n[k] = v;
   }
   kids.forEach(c => n.append(c));
@@ -233,7 +254,7 @@ function el(tag, props = {}, ...kids){
 }
 
 function say(t){ document.getElementById('status').textContent = t; }
-function clearDraft(){ try { localStorage.removeItem(DRAFT_KEY); } catch (_) {} for (const k in A) A[k] = k === 'style' ? 'detailed' : ''; i = 0; mode = 'edit'; render(); say('Saved draft cleared.'); }
+function clearDraft(){ try { localStorage.removeItem(DRAFT_KEY); } catch (_) {} replaceAnswers({...DEFAULT_ANSWERS}); i = 0; mode = 'edit'; render(); say('Saved draft cleared.'); }
 
 function join(a, c){
   const t = a.trim();
@@ -244,50 +265,70 @@ function join(a, c){
 function isBlocked(s){ return s.required && !(A[s.key] || '').trim(); }
 function updNext(){ const b = document.getElementById('next'); if (b) b.disabled = isBlocked(S[i]); persistDraft(); }
 
+// Use natural prose for conventional inputs; preserve unfamiliar or technical text verbatim.
+function finishProse(value){
+  const t = value.trim();
+  if (!t || /[.!?;:…]$/.test(t) || /\n|```/.test(t)) return t;
+  return t + '.';
+}
+const COMMAND = /^(?:prepare|plan|create|draft|write|review|compare|summarise|summarize|analyse|analyze|explain|suggest|identify|translate|proofread|improve|shorten|check|find|list|adapt|turn|rewrite|design|develop|recommend|provide|evaluate|describe|generate|help|keep|include|avoid|use|show|state|flag|give|ask|define|separate|say|do not|treat|focus|make|ensure|limit|preserve)\b/i;
+function sentenceCommand(t){
+  return COMMAND.test(t) ? t[0].toUpperCase()+t.slice(1) : t;
+}
+function rolePhrase(raw){
+  const role = S[0].options.some(o=>o.label===raw) ? raw.toLowerCase() : raw;
+  if (/^(?:a|an|the)\s/i.test(role)) return role;
+  const initials = role.match(/^([A-Z]{2,})(?:\b|[-])/);
+  const vowel = initials ? /^[AEFHILMNORSX]/.test(initials[1]) : /^(?!uni(?:v|t|q)|use|euro|one)[aeiou]|^honest|^hour/i.test(role);
+  return (vowel ? 'an ' : 'a ')+role;
+}
+function contextProse(raw){
+  if (!raw) return '';
+  if (/^(?:I|We|My|Our|The|This|That|These|Those|It|You|There)\b/i.test(raw) || /\n|```/.test(raw)) return finishProse(raw);
+  return finishProse('For background, '+raw);
+}
+function taskProse(raw){
+  if (!raw) return '';
+  if (/^(?:please|could you|can you|would you|I need|I want|I would like)\b/i.test(raw) || /\n|```/.test(raw)) return finishProse(raw);
+  if (COMMAND.test(raw)) return finishProse('Please '+raw[0].toLowerCase()+raw.slice(1));
+  if (/[?]$/.test(raw)) return raw;
+  return finishProse('Please help me with this: '+raw);
+}
+function constraintsProse(raw){
+  if (!raw) return '';
+  if (/\n|```/.test(raw)) return raw;
+  // Split only conventional sentences, never decimal points, version numbers or source text.
+  return raw.split(/(?<=[.!?])\s+(?=[A-Z])/).map(chunk=>{
+    const t=chunk.trim();
+    if (/^under\s+\d+\s+words?\b/i.test(t)) return finishProse('Keep the answer '+t[0].toLowerCase()+t.slice(1));
+    if (/^plain English[.!]?$/i.test(t)) return 'Use plain English.';
+    if (/^UK spelling[.!]?$/i.test(t)) return 'Use UK spelling.';
+    if (/^vegetarian[.!]?$/i.test(t)) return 'Keep the options vegetarian.';
+    if (/^budget under\s+/i.test(t)) return finishProse('Keep the budget '+t.slice(7));
+    if (COMMAND.test(t) || /^(?:I|We|My|Our|The|This|That|These|Those|It|You|There|No|Please)\b/i.test(t)) return finishProse(sentenceCommand(t));
+    return finishProse('Please take this into account: '+t);
+  }).join(' ');
+}
+function formatProse(raw){
+  const known = {'Bullet list':'Present the answer as a bullet list.', 'Table':'Present the answer in a table.', 'Short email':'Write the answer as a short email.', 'Step-by-step':'Present the answer step by step.', 'Structured report':'Present the answer as a structured report.', 'Headline and summary':'Provide a headline and a short summary.'};
+  return Object.prototype.hasOwnProperty.call(known,raw) ? known[raw] : finishProse('Use this format: '+raw);
+}
 function buildPrompt(){
-  const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
-  const low = t => t.charAt(0).toLowerCase() + t.slice(1);
-  const end = t => /[.!?]$/.test(t) ? t : t + '.';
-  const art = w => /^[aeiou]/i.test(w) ? 'an' : 'a';
-  const NUM = {0:'zero',1:'one',2:'two',3:'three',4:'four',5:'five',6:'six',7:'seven',8:'eight',9:'nine',10:'ten'};
-  const TYPO = {itenary:'itinerary', itinary:'itinerary', itineary:'itinerary', recieve:'receive', seperate:'separate', definately:'definitely', occured:'occurred'};
-  const PROPER = {christmas:'Christmas', hogmanay:'Hogmanay', edinburgh:'Edinburgh', scotland:'Scotland', england:'England', britain:'Britain', london:'London', europe:'Europe', december:'December', january:'January', uk:'UK'};
-  const NUMWORD = '(zero|one|two|three|four|five|six|seven|eight|nine|ten)';
-
-  function polish(t){
-    let s = t.trim();
-    if (!s) return s;
-    s = s.replace(/\b\w+\b/g, w => TYPO[w.toLowerCase()] || w);
-    s = s.replace(/\b(10|[0-9])\b/g, m => NUM[m]);
-    s = s.replace(/\bkids\b/gi, 'children').replace(/\bkid\b/gi, 'child');
-    s = s.replace(/\b(child|children)\s+(\w+\s+years?\s+old)\b/gi, '$1, $2');
-    s = s.replace(new RegExp('\\b' + NUMWORD + '\\s+days?\\s+(itinerary|plan|trip|guide|schedule|tour)\\b', 'gi'),
-      (m, n, w) => `a ${n.toLowerCase()}-day ${w.toLowerCase()}`);
-    s = s.replace(/\b\w+\b/g, w => PROPER[w.toLowerCase()] || w);
-    if (new RegExp('^' + NUMWORD + '\\s+(adults?|people|persons?|travell?ers?|members?)\\b', 'i').test(s)){
-      s = 'We are ' + s.charAt(0).toLowerCase() + s.slice(1);
-    }
-    return s;
+  const role=A.role.trim(), context=A.context.trim(), task=A.task.trim(), constraints=A.constraints.trim(), format=A.format.trim();
+  if (![role,context,task,constraints,format].some(Boolean)) return '';
+  const parts=[];
+  if (context) parts.push(contextProse(context));
+  if (role && task && COMMAND.test(task) && !/\n|```/.test(task)) {
+    parts.push(finishProse('As '+rolePhrase(role)+', please '+task[0].toLowerCase()+task.slice(1)));
+  } else {
+    if (role) parts.push(finishProse('I would like your help as '+rolePhrase(role)));
+    if (task) parts.push(taskProse(task));
   }
-
-  const parts = [];
-  const role = A.role.trim();
-  if (role) parts.push(A.style === 'quick' ? `As ${art(role)} ${low(role)},` : `Act as ${art(role)} ${low(role)}.`);
-  const context = polish(A.context);
-  if (context) parts.push(A.style === 'quick' ? end(cap(context)) : `For context, ${end(cap(context))}`);
-  const task = polish(A.task.replace(/^i want you to\s+/i, ''));
-  if (task) parts.push(A.style === 'quick' ? end(`Please ${low(task)}`) : end(`Please ${low(task)}`));
-  const constraints = polish(A.constraints);
-  if (constraints) {
-    const instructionLike = /^(keep|do not|don't|avoid|use|ask|include|exclude|limit|stay|state|flag|separate)\b/i.test(constraints);
-    const quickConstraint = instructionLike ? `Please ${low(constraints)}` : `Keep the response ${low(constraints)}`;
-    parts.push(A.style === 'quick' ? end(quickConstraint) : end(instructionLike ? `As you respond, ${low(constraints)}` : `Keep the response ${low(constraints)}`));
-  }
-  const format = A.format.trim();
-  if (format) parts.push(A.style === 'quick' ? end(`Present it as ${art(format)} ${low(format)}`) : end(`Organise your response as ${art(format)} ${low(format)}`));
-  const prompt = parts.join(' ');
-  if (!prompt) return '';
-  return A.style === 'quick' ? `${prompt}\n\n${RESPONSIBLE_AI}` : `${prompt}\n\nPlease follow these response principles: ${RESPONSIBLE_AI}`;
+  if (constraints) parts.push(constraintsProse(constraints));
+  if (format) parts.push(formatProse(format));
+  if (A.style==='detailed') parts.push(RESPONSIBLE_AI);
+  else parts.push('Please flag uncertainty and ask if important information is missing.');
+  return parts.join(' ');
 }
 
 function updPreview(){
@@ -325,7 +366,7 @@ function cardsFor(s){
       value: isCustom ? A[s.key] : '',
       oninput(){
         A[s.key] = this.value;
-        wrap.querySelectorAll('.card').forEach(c => c.classList.remove('sel'));
+        wrap.querySelectorAll('.card').forEach(c => { c.classList.remove('sel'); c.setAttribute('aria-pressed','false'); });
         updNext(); updPreview();
       }
     }));
@@ -359,8 +400,8 @@ function presetsFor(){
   const row = el('div', {class:'chips presets'});
   PRESETS.forEach(p => row.append(el('button', {
     class:'chip', type:'button', textContent:p.icon + ' ' + p.label,
-    title:`Fills all five steps with a starting example for ${p.label.toLowerCase()}. You can change any answer afterwards.`,
-    onclick:() => { for (const key of Object.keys(A)) if (key !== 'style') A[key] = ''; Object.assign(A, p.fill); delete A.reviewPrompt; i = 0; render(); say('Preset loaded. Review each step and adjust as needed.'); }
+    title:`Loads a starting template for ${p.label.toLowerCase()}. You can change any answer afterwards.`,
+    onclick:() => { for (const key of Object.keys(A)) if (key !== 'style') A[key] = ''; Object.assign(A, p.fill); delete A.reviewPrompt; i = 0; render(); say('Preset selected. Enter your own details in the next steps.'); }
   })));
   return el('div', {}, el('div', {class:'preset-intro'}, el('p', {class:'hint', textContent:'Start from a preset or fill in each step. Chips are editable suggestions.'}),
     el('div', {class:'style-choice', role:'group', 'aria-label':'Prompt detail level'},
@@ -379,16 +420,22 @@ function nav(s){
 }
 
 function go(d){
-  if (d > 0 && i === S.length - 1){ mode = 'review'; render(); return; }
+  if (d > 0 && isBlocked(S[i])) { say('Complete this required step first.'); return; }
+  if (d > 0 && i === S.length - 1){
+    const missing = missingRequired();
+    if (missing !== -1) { i = missing; render(); say('Complete the required role and task before reviewing.'); return; }
+    mode = 'review'; persistDraft(); render(); return;
+  }
   i = Math.max(0, Math.min(S.length - 1, i + d));
   render();
 }
 
 function copyString(str, okText){
+  if (!str.trim()) { say('Enter a prompt before copying.'); return; }
   const fallback = () => {
     const t = el('textarea', {value:str});
     document.body.append(t); t.select();
-    try { document.execCommand('copy'); say(okText); }
+    try { if (document.execCommand('copy')) say(okText); else say('Copy unavailable. Select the text and copy it manually.'); }
     catch (e) { say('Select the text and copy it manually.'); }
     t.remove();
   };
@@ -411,40 +458,45 @@ function saveAnswers(){
 function loadAnswers(e){
   const f = e.target.files[0];
   if (!f) return;
+  if (f.size > 5 * 1024 * 1024) { say('This answers file is too large (maximum 5 MB).'); e.target.value=''; return; }
   const r = new FileReader();
   r.onload = () => {
     try {
-      const src = (JSON.parse(r.result).answers) || {};
-      if (!src || typeof src !== 'object' || typeof src.role !== 'string' || typeof src.task !== 'string') throw new Error('Invalid answers');
-      for (const k of Object.keys(A)) if (typeof src[k] === 'string') A[k] = src[k].slice(0, 5000);
-      if (A.role === 'Patient tutor') A.role = 'Step-by-step tutor';
-      if (!['quick','detailed'].includes(A.style)) A.style = 'detailed';
-      i = 0; mode = 'edit'; render(); say('Answers loaded.');
+      const saved = JSON.parse(r.result), src = saved?.answers;
+      if (saved?.version !== 1 || !src || typeof src !== 'object' || Array.isArray(src) || typeof src.role !== 'string' || typeof src.task !== 'string' || !src.role.trim() || !src.task.trim()) throw new Error('Invalid answers');
+      const next = readAnswers(src);
+      replaceAnswers(next);
+      mode = typeof A.reviewPrompt === 'string' ? 'review' : 'edit';
+      i = mode === 'review' ? S.length-1 : 0;
+      render(); persistDraft(); say('Answers loaded.');
     } catch (err) { say('That file is not a saved Prompt Atelier file.'); }
+    finally { e.target.value=''; }
   };
+  r.onerror = () => { say('Unable to read that file.'); e.target.value=''; };
   r.readAsText(f);
 }
 
 function renderReview(st){
-  const prompt = A.reviewPrompt || buildPrompt();
+  const prompt = typeof A.reviewPrompt === 'string' ? A.reviewPrompt : buildPrompt();
   const ta = el('textarea', {class:'field out', rows:Math.max(4, Math.min(8, prompt.split('\n').length + 2)), value:prompt});
   requestAnimationFrame(() => { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, window.innerHeight * 0.3) + 'px'; });
   ta.setAttribute('aria-label', 'Your generated prompt');
   ta.addEventListener('input', () => { A.reviewPrompt = ta.value; ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, window.innerHeight * 0.3) + 'px'; persistDraft(); });
   st.classList.add('review-panel');
+  const fileInput = el('input', {type:'file', accept:'.json,application/json', hidden:true, onchange:loadAnswers});
   st.append(
     el('div', {class:'step-no', textContent:'Ready'}),
     el('h2', {textContent:'Your prompt'}),
     el('p', {class:'hint', textContent:'Edit this draft if you like. Remove personal or confidential details before pasting it into another AI tool; that service handles pasted text under its own privacy terms.'}),
     ta,
+    renderAIExecutionPanel(ta),
     el('div', {class:'row review-actions'},
       el('button', {class:'btn gold', type:'button', textContent:'Copy prompt', title:'Copies the finished prompt to your clipboard. Paste it into any AI tool. Remove personal details you do not want to share before pasting.', onclick:() => copyString(ta.value, 'Copied. Paste it into your AI tool. Remove any personal details you do not want shared.')}),
       el('button', {class:'btn', type:'button', textContent:'Copy polish request', title:'Copies a request asking the AI to rewrite your prompt in smoother English, followed by your prompt. Paste it into an AI tool to get cleaner wording. Your facts stay the same.', onclick:() => copyString(POLISH_REQUEST + '\n\n' + ta.value, 'Copied. Paste it into your AI tool to get smoother wording.')}),
       el('button', {class:'btn', type:'button', textContent:'Save answers', title:'Downloads your answers as prompt-answers.json to your device. Nothing is uploaded.', onclick:saveAnswers}),
-      el('label', {class:'btn', title:'Opens a saved prompt-answers.json file and fills in your answers. Other files are rejected.'}, 'Load answers',
-        el('input', {type:'file', accept:'.json,application/json', hidden:true, onchange:loadAnswers})),
+      el('button', {class:'btn', type:'button', textContent:'Load answers', title:'Opens a saved prompt-answers.json file and fills in your answers. Other files are rejected.', onclick:()=>fileInput.click()}), fileInput,
       el('button', {class:'btn', type:'button', textContent:'Edit answers', title:'Returns to the first step so you can change your answers.', onclick:() => { mode = 'edit'; i = 0; render(); }}),
-      el('button', {class:'btn', type:'button', textContent:'Start over', title:'Clears all answers and returns to the first step. This cannot be undone, so save your answers first if you want to keep them.', onclick:clearDraft})
+      el('button', {class:'btn', type:'button', textContent:'Start over', title:'Clears all answers and returns to the first step. This cannot be undone, so save your answers first if you want to keep them.', onclick:()=>{if(confirm('Start over and clear your current draft?'))clearDraft();}})
     )
   );
 }
@@ -455,7 +507,9 @@ function render(){
   const st = document.getElementById('stage');
   st.replaceChildren();
   document.getElementById('previewBox').style.display = mode === 'review' ? 'none' : 'block';
-  if (mode === 'review'){ renderReview(st); return; }
+  if (mode === 'review' && missingRequired() === -1){ renderReview(st); return; }
+  if (mode === 'review') { mode='edit'; i=missingRequired(); document.getElementById('previewBox').style.display='block'; }
+  st.classList.remove('review-panel');
   const s = S[i];
   delete A.reviewPrompt;
   st.append(
@@ -480,6 +534,8 @@ document.addEventListener('keydown', e => {
 });
 
 render();
+
 </script>
 </body>
 </html>
+
