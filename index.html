@@ -217,7 +217,7 @@ let i = 0, mode = 'edit';
 const DEFAULT_ANSWERS = Object.freeze({role:'', context:'', task:'', constraints:'', format:'', style:'detailed'});
 const A = {...DEFAULT_ANSWERS};
 // Use a fresh production draft namespace, leaving V1 drafts available for rollback.
-const DRAFT_KEY = 'prompt-atelier-draft-v3';
+const DRAFT_KEY = 'prompt-atelier-draft-v4';
 function readAnswers(src){
   const next = {...DEFAULT_ANSWERS};
   if (!src || typeof src !== 'object' || Array.isArray(src)) return next;
@@ -265,19 +265,28 @@ function join(a, c){
 function isBlocked(s){ return s.required && !(A[s.key] || '').trim(); }
 function updNext(){ const b = document.getElementById('next'); if (b) b.disabled = isBlocked(S[i]); persistDraft(); }
 
-function buildPrompt(){
-  // Compose a clear prompt without silently rewriting numbers, casing, names, source text or code.
-  const parts = [], quick = A.style === 'quick';
-  const role = A.role.trim(), format = A.format.trim();
-  const art = w => /^[aeiou]/i.test(w) ? 'an' : 'a';
-  if (role) parts.push(quick ? `As ${art(role)} ${role},` : `Act as ${art(role)} ${role}.`);
-  if (A.context.trim()) parts.push('Context:\n'+A.context);
-  if (A.task.trim()) parts.push('Task:\n'+A.task);
-  if (A.constraints.trim()) parts.push('Constraints:\n'+A.constraints);
-  if (format) parts.push('Output format:\n'+A.format);
-  if (!parts.length) return '';
-  return parts.join('\n\n') + (quick ? '\n\n' : '\n\nPlease follow these response principles: ') + RESPONSIBLE_AI;
+function composePrompt(A, guides, steps){
+ const role=A.role.trim(),format=A.format.trim(),quick=A.style==='quick';
+ const fragments=/(?:\b(?:with|for|to|on|in|of|is|are|and|using|into|how|prefer|speaks|has|sound|that)|:)\s*$/i;
+ const clean=k=>{const raw=A[k].trim();const chips=[...(guides[role]?.[k]||[]),...(steps.find(s=>s.key===k)?.chips||[])];return chips.includes(raw)&&fragments.test(raw)?'':raw;};
+ const end=t=>/[.!?]$/.test(t)?t:t+'.';
+ const cap=t=>t.charAt(0).toUpperCase()+t.slice(1);
+ const lowerVerb=t=>t.replace(/^(Compare|Create|Prepare|Suggest|Explain|Review|Draft|Write|Identify|Analyse|Summarise|Translate|Check|Find|Improve|Shorten|Rewrite|Proofread|Adapt|List|Turn|Outline|Develop|Design|Evaluate|Recommend|Generate|Plan|Keep|Include|Avoid|Use|Do|Ask|Flag|Show|State|Separate|Limit)\b/,m=>m.toLowerCase());
+ const polish=t=>{if(/[\n`]|https?:\/\/|[{}<>]/.test(t))return t;return t.replace(/\b(?:itenary|itinary|itineary|recieve|seperate|definately|occured)\b/gi,w=>({itenary:'itinerary',itinary:'itinerary',itineary:'itinerary',recieve:'receive',seperate:'separate',definately:'definitely',occured:'occurred'})[w.toLowerCase()]);};
+ const context=polish(clean('context')),task=polish(clean('task')),constraints=polish(clean('constraints'));
+ const parts=[];
+ const known=steps.find(s=>s.key==='role').options.some(o=>o.label===role);
+ const name=known?role.toLowerCase():role;
+ if(role)parts.push(end(`Act as ${/^[aeiou]/i.test(name)?'an':'a'} ${name}`));
+ if(context){const c=context.replace(/^(\d+)\s+(adults?|people|persons?|travell?ers?|members?)\b/i,'We are $1 $2');parts.push(/[\n`]|https?:\/\//.test(c)?c:end(cap(c)));}
+ if(task){const t=task.replace(/^i want you to\s+|^please\s+/i,'');if(/[\n`]|https?:\/\//.test(t)||/^(I |We |Can |Could |Would |What |How |Why |Is |Are )/.test(t))parts.push(t);else parts.push(end(`${quick?'Please':'I want you to'} ${lowerVerb(t)}`));}
+ else if(A.task.trim())parts.push('Ask me to clarify the task before proceeding.');
+ if(constraints)parts.push(/[\n`]|https?:\/\//.test(constraints)?constraints:end(`Keep in mind: ${lowerVerb(constraints)}`));
+ const formats={'Bullet list':'Give me your answer as a bullet list.','Table':'Give me your answer as a table.','Short email':'Give me your answer as a short email.','Step-by-step':'Guide me through the answer step by step.','Structured report':'Give me your answer as a structured report.','Headline and summary':'Include a headline and a brief summary.'};
+ if(format)parts.push(formats[format]||end(`Use this output format: ${format}`));
+ return parts.join(parts.some(p=>p.includes('\n'))?'\n\n':' ');
 }
+function buildPrompt(){return composePrompt(A, ROLE_GUIDE, S);}
 
 function updPreview(){
   const p = document.getElementById('preview');
